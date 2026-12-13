@@ -14,7 +14,7 @@ tensorrt-libs==8.6.1
 tensorrt-bindings==8.6.1
 
 # ── ONNX ───────────────────────────────────────────────────────────────────
-onnx==1.21.0
+onnx==1.22.0
 onnxruntime-gpu==1.18.1
 onnxslim==0.1.93
 
