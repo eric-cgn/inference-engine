@@ -36,7 +36,7 @@ ultralytics==8.4.51
 ultralytics-thop==2.0.19
 pyzmq==27.1.0
 PyYAML==6.0.3
-pillow==12.2.0
+pillow==13.0.0
 psutil==7.2.2
 
 # ── Transitive dependencies (pinned for full reproducibility) ──────────────
