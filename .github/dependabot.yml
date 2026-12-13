@@ -1,32 +1,77 @@
-# Dependabot looks once a week at the sm_61 image's Python packages and at both images'
-# base images. For each, it opens one pull request for the minor and patch updates, and a
-# separate one for a new major version. The pins that hold the Pascal build together are
-# left alone, as the comments below say.
+# Dependabot keeps the newer image, sm_75_121, up to date each week. The Pascal image, sm_61,
+# gets no version updates. Its requirements.txt is the exact environment it was validated
+# in, on Ubuntu 22.04's Python 3.10 with CUDA 12.2, TensorRT 8.6.1 and a torch 2.5.1 built
+# for Pascal, and almost every newer release breaks one of those. Security updates still
+# come for sm_61, but only to versions its build can install. The ignore rules below say
+# which versions those are. They use version ranges because those also apply to security
+# updates.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /arch/sm_61
     schedule:
       interval: weekly
-    open-pull-requests-limit: 2
+    # Zero turns off version updates for sm_61. Security updates have their own limit.
+    open-pull-requests-limit: 0
     commit-message:
       prefix: sm_61
-    groups:
-      python-packages:
-        update-types: [minor, patch]
     ignore:
-      # The sm_61 image must keep numpy 1.x. requirements.txt lists it first so that
-      # nothing pulls in numpy 2.
+      # onnxruntime-gpu 1.18.1 needs numpy below 2, and requirements.txt lists numpy
+      # first to keep it there.
       - dependency-name: numpy
-        update-types: ["version-update:semver-major"]
-      # Pascal (SM 6.1) stays on TensorRT 8.6.1 for good. TensorRT 11's floor is SM 7.5,
-      # PASCAL_COMPAT=1 expects the TensorRT 8 API, and engines don't carry over between
-      # TensorRT versions.
+        versions: [">=2"]
+      # Pascal (SM 6.1) stays on TensorRT 8.6.1. TensorRT 11 needs SM 7.5, PASCAL_COMPAT=1
+      # expects the TensorRT 8 API, and engines don't carry over between versions.
       - dependency-name: tensorrt-libs
       - dependency-name: tensorrt-bindings
+      # The README says the image carries CUDA 11 libraries because onnxruntime-gpu
+      # 1.18.1 needs them. Releases from 1.19 on are built for CUDA 12 and cuDNN 9.
+      - dependency-name: onnxruntime-gpu
+      # These are the CUDA 11.8 libraries onnxruntime-gpu 1.18.1 was built against.
+      - dependency-name: nvidia-*-cu11
+      # tensorrt-libs pulls these in. They are CUDA libraries inside the Pascal image,
+      # and a newer cuBLAS has broken Pascal at runtime before (see the Dockerfile). Only
+      # a run on a Pascal card can show that a newer one works.
+      - dependency-name: nvidia-*-cu12
+      # The torch 2.5.1 that build.sh compiles requires sympy 1.13.1 exactly.
+      - dependency-name: sympy
+      # sympy 1.13.1 requires mpmath below 1.4.
+      - dependency-name: mpmath
+        versions: [">=1.4"]
+      # ml_dtypes 0.6 and later need numpy 2.
+      - dependency-name: ml_dtypes
+        versions: [">=0.6"]
+      # Each of these is the first release that needs Python 3.11. The image has 3.10.
+      - dependency-name: pillow
+        versions: [">=13"]
+      - dependency-name: filelock
+        versions: [">=4.2"]
+      - dependency-name: scipy
+        versions: [">=1.16"]
+      - dependency-name: networkx
+        versions: [">=3.5"]
+      - dependency-name: contourpy
+        versions: [">=1.3.3"]
+      - dependency-name: matplotlib
+        versions: [">=3.11"]
+      # polars requires a polars-runtime-32 of exactly its own version, and Dependabot
+      # would bump them one at a time. They move together, by hand.
+      - dependency-name: polars
+      - dependency-name: polars-runtime-32
 
   - package-ecosystem: docker
-    directories: [/arch/sm_61, /arch/sm_75_121]
+    directory: /arch/sm_61
+    schedule:
+      interval: weekly
+    # Zero turns off version updates for sm_61's base image.
+    open-pull-requests-limit: 0
+    ignore:
+      # sm_61 stays on CUDA 12.2. Its pinned cuDNN 8, cuBLAS and NCCL packages are built
+      # for 12.2, the PyTorch wheels are compiled against it, and CUDA 13 drops Pascal.
+      - dependency-name: nvidia/cuda
+
+  - package-ecosystem: docker
+    directory: /arch/sm_75_121
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
@@ -36,8 +81,9 @@ updates:
       base-images:
         update-types: [minor, patch]
     ignore:
-      # Each image's CUDA minor version sets its driver floor (README, "Both images are
-      # CUDA 12"). sm_61 must stay on CUDA 12.2 to match its pinned cuDNN 8, cuBLAS and
-      # NCCL packages, and CUDA 13 drops Pascal. Only patch releases move.
+      # The CUDA minor version sets the image's driver floor (README, "Both images are
+      # CUDA 12"), and the PyTorch wheels come from the cu128 index. Only patch releases
+      # move. Dependabot has no security updates for images, so this rule only affects
+      # version updates.
       - dependency-name: nvidia/cuda
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
