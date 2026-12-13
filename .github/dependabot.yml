@@ -1,0 +1,43 @@
+# Dependabot looks once a week at the sm_61 image's Python packages and at both images'
+# base images. For each, it opens one pull request for the minor and patch updates, and a
+# separate one for a new major version. The pins that hold the Pascal build together are
+# left alone, as the comments below say.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /arch/sm_61
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: sm_61
+    groups:
+      python-packages:
+        update-types: [minor, patch]
+    ignore:
+      # The sm_61 image must keep numpy 1.x. requirements.txt lists it first so that
+      # nothing pulls in numpy 2.
+      - dependency-name: numpy
+        update-types: ["version-update:semver-major"]
+      # Pascal (SM 6.1) stays on TensorRT 8.6.1 for good. TensorRT 11's floor is SM 7.5,
+      # PASCAL_COMPAT=1 expects the TensorRT 8 API, and engines don't carry over between
+      # TensorRT versions.
+      - dependency-name: tensorrt-libs
+      - dependency-name: tensorrt-bindings
+
+  - package-ecosystem: docker
+    directories: [/arch/sm_61, /arch/sm_75_121]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: Docker
+    groups:
+      base-images:
+        update-types: [minor, patch]
+    ignore:
+      # Each image's CUDA minor version sets its driver floor (README, "Both images are
+      # CUDA 12"). sm_61 must stay on CUDA 12.2 to match its pinned cuDNN 8, cuBLAS and
+      # NCCL packages, and CUDA 13 drops Pascal. Only patch releases move.
+      - dependency-name: nvidia/cuda
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
